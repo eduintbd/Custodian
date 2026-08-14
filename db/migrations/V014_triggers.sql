@@ -131,7 +131,82 @@ CREATE TRIGGER trg_gl_journal_entries_balance_check
     FOR EACH ROW EXECUTE FUNCTION fn_gl_journal_balance_check();
 
 -- ============================================================
--- 4. Immutability rules for core_audit_log and cst_holding_movements
+-- 4. Holdings sync: after movement insert, update cst_holdings
+-- ============================================================
+CREATE OR REPLACE FUNCTION fn_holdings_sync()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- Upsert the holding record for this account+asset
+    INSERT INTO cst_holdings (custody_account_id, asset_id, total_quantity, free_quantity, as_of_date)
+    VALUES (NEW.custody_account_id, NEW.asset_id, 0, 0, NEW.movement_date)
+    ON CONFLICT (custody_account_id, asset_id) DO NOTHING;
+
+    -- Update quantities based on movement type
+    IF NEW.movement_type IN ('receipt', 'transfer_in') THEN
+        UPDATE cst_holdings
+        SET total_quantity = total_quantity + NEW.quantity,
+            free_quantity  = free_quantity + NEW.quantity,
+            as_of_date     = GREATEST(as_of_date, NEW.movement_date)
+        WHERE custody_account_id = NEW.custody_account_id
+          AND asset_id = NEW.asset_id;
+
+    ELSIF NEW.movement_type IN ('delivery', 'transfer_out') THEN
+        UPDATE cst_holdings
+        SET total_quantity = total_quantity - NEW.quantity,
+            free_quantity  = free_quantity - NEW.quantity,
+            as_of_date     = GREATEST(as_of_date, NEW.movement_date)
+        WHERE custody_account_id = NEW.custody_account_id
+          AND asset_id = NEW.asset_id;
+
+    ELSIF NEW.movement_type = 'pledge' THEN
+        UPDATE cst_holdings
+        SET free_quantity    = free_quantity - NEW.quantity,
+            pledged_quantity = pledged_quantity + NEW.quantity,
+            as_of_date       = GREATEST(as_of_date, NEW.movement_date)
+        WHERE custody_account_id = NEW.custody_account_id
+          AND asset_id = NEW.asset_id;
+
+    ELSIF NEW.movement_type = 'release' THEN
+        UPDATE cst_holdings
+        SET pledged_quantity = pledged_quantity - NEW.quantity,
+            free_quantity    = free_quantity + NEW.quantity,
+            as_of_date       = GREATEST(as_of_date, NEW.movement_date)
+        WHERE custody_account_id = NEW.custody_account_id
+          AND asset_id = NEW.asset_id;
+    END IF;
+
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_cst_holding_movements_sync
+    AFTER INSERT ON cst_holding_movements
+    FOR EACH ROW EXECUTE FUNCTION fn_holdings_sync();
+
+-- ============================================================
+-- 5. Leave balance update: after leave request approved, decrement balance
+-- ============================================================
+CREATE OR REPLACE FUNCTION fn_leave_balance_update()
+RETURNS TRIGGER AS $$
+BEGIN
+    IF NEW.status = 'approved' AND (OLD.status IS NULL OR OLD.status != 'approved') THEN
+        UPDATE hr_leave_balances
+        SET used_days      = used_days + NEW.days,
+            remaining_days = remaining_days - NEW.days
+        WHERE employee_id = NEW.employee_id
+          AND leave_type_id = NEW.leave_type_id
+          AND year = EXTRACT(YEAR FROM NEW.from_date);
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER trg_hr_leave_requests_balance_update
+    AFTER UPDATE ON hr_leave_requests
+    FOR EACH ROW EXECUTE FUNCTION fn_leave_balance_update();
+
+-- ============================================================
+-- 6. Immutability rules for core_audit_log and cst_holding_movements
 -- ============================================================
 CREATE OR REPLACE FUNCTION fn_prevent_modification()
 RETURNS TRIGGER AS $$

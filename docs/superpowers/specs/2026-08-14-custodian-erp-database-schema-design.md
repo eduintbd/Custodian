@@ -1750,7 +1750,7 @@ Beyond primary keys and unique constraints, recommended indexes for query perfor
 
 | Module | Prefix | Tables |
 |---|---|---|
-| Core / Cross-cutting | core_ | 7 |
+| Core / Cross-cutting | core_ | 9 |
 | 01 — Custody & Safekeeping | cst_ | 9 |
 | 02 — Settlement & Clearing | stl_ | 7 |
 | 03 — Corporate Actions | ca_ | 7 |
@@ -1763,4 +1763,4 @@ Beyond primary keys and unique constraints, recommended indexes for query perfor
 | 10 — Client Portal | portal_ | 6 |
 | 11 — HR & Payroll | hr_ | 10 |
 | 12 — Document Management | doc_ | 5 |
-| **Total** | | **100** |
+| **Total** | | **102** |

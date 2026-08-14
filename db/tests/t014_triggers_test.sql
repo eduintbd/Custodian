@@ -36,12 +36,35 @@ BEGIN
     WHERE event_object_table = 'core_users' AND trigger_name LIKE '%updated_at%'
   )), 'core_users should have an updated_at trigger';
 
-  -- Verify immutability: audit_log has no update/delete triggers allowing modification
-  -- (We test by ensuring no UPDATE trigger exists on core_audit_log)
-  ASSERT (NOT EXISTS (
+  -- Holdings sync trigger function exists
+  ASSERT (SELECT EXISTS (
+    SELECT 1 FROM information_schema.routines
+    WHERE routine_name = 'fn_holdings_sync' AND routine_type = 'FUNCTION'
+  )), 'fn_holdings_sync function should exist';
+
+  -- Holdings sync trigger attached to cst_holding_movements
+  ASSERT (SELECT EXISTS (
     SELECT 1 FROM information_schema.triggers
-    WHERE event_object_table = 'core_audit_log' AND event_manipulation = 'UPDATE'
-  )), 'core_audit_log should not have UPDATE triggers';
+    WHERE event_object_table = 'cst_holding_movements' AND trigger_name = 'trg_cst_holding_movements_sync'
+  )), 'cst_holding_movements should have a holdings sync trigger';
+
+  -- Leave balance update trigger function exists
+  ASSERT (SELECT EXISTS (
+    SELECT 1 FROM information_schema.routines
+    WHERE routine_name = 'fn_leave_balance_update' AND routine_type = 'FUNCTION'
+  )), 'fn_leave_balance_update function should exist';
+
+  -- Leave balance update trigger attached to hr_leave_requests
+  ASSERT (SELECT EXISTS (
+    SELECT 1 FROM information_schema.triggers
+    WHERE event_object_table = 'hr_leave_requests' AND trigger_name = 'trg_hr_leave_requests_balance_update'
+  )), 'hr_leave_requests should have a leave balance update trigger';
+
+  -- Verify immutability: audit_log prevents modification
+  ASSERT (SELECT EXISTS (
+    SELECT 1 FROM information_schema.triggers
+    WHERE event_object_table = 'core_audit_log' AND trigger_name = 'trg_core_audit_log_immutable'
+  )), 'core_audit_log should have an immutability trigger';
 
   RAISE NOTICE 'All trigger tests passed.';
 END $$;
