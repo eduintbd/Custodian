@@ -234,6 +234,22 @@ The implementation performs: manifest creation, `npm install` at `app/`, the §6
 
 It does **not** run `supabase db push`, `supabase link`, or any other write against project `yzabfydoukmrjiidnaaw`. Pushing schema to a live database is a one-way operation requiring separate explicit confirmation.
 
+### 8.1 The GitHub integration is the deploy mechanism
+
+The Supabase GitHub integration is connected to `eduintbd/Custodian` and watches **`main`, targeting the production database**. Supabase Branching is not enabled, so there is no preview database and no validation step.
+
+This means running no CLI command is not, by itself, a safety guarantee. Once files exist in `supabase/migrations/` and reach `main`, all 17 migrations apply to production automatically. **Creating the migration files and merging to `main` is the deploy.**
+
+Consequences, binding on the implementation:
+
+- All work lands on `feat/app-layer-dependencies`. Nothing is committed to `main`.
+- `main` is left at `8e36598`. The spec commit was moved off it for this reason.
+- The branch may be pushed to GitHub and a pull request opened. Pushing a non-`main` branch does not trigger the integration.
+- **Merging the pull request is the user's action, not the implementation's.** That merge is the moment the schema reaches the live database.
+- The pull request description must state plainly that merging deploys 100 tables plus RLS and auth-link changes to production.
+
+Rejected: relying on `supabase db push` being withheld. Under this configuration the git workflow bypasses it entirely.
+
 ### Credential handling
 
 Secrets are never pasted into conversation. The access token and database password go into `app/server/.env`, which `app/.gitignore` already excludes. Values are read from that file and never echoed to output.
@@ -274,3 +290,5 @@ If `npm install` produces peer conflicts or `tsc --version` fails under `typescr
 | `auth.users` may not be alterable by FK from `public` on some Supabase configurations | V017 is the last migration; if the FK is rejected, fall back to a plain `UUID UNIQUE` column with no constraint and record the deviation |
 | Next.js/Fastify boundary erosion | Stated as a hard rule in §2.2: no database dependencies in `app/web` |
 | RLS deny-all breaks a future client-portal feature | Intended. Policies are added deliberately, per table, when a feature needs them |
+| An accidental commit to `main` deploys schema to production | All work confined to `feat/app-layer-dependencies`; `main` held at `8e36598` (§8.1) |
+| No preview database to validate migrations before production | Supabase Branching is off. Migrations are reviewed statically; enabling Branching would remove this risk and is worth considering separately |
