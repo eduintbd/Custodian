@@ -25,6 +25,22 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
 
   const db: Db | null = config.DATABASE_URL ? createDb(config.DATABASE_URL) : null
 
+  // Action endpoints such as /nav/:id/approve carry no payload. Fastify's
+  // default JSON parser rejects an empty body with FST_ERR_CTP_EMPTY_JSON_BODY,
+  // which is a confusing 400 for a request that is perfectly well formed.
+  app.addContentTypeParser(
+    'application/json',
+    { parseAs: 'string' },
+    (_request, body: string, done) => {
+      if (body === '' || body.trim() === '') return done(null, {})
+      try {
+        done(null, JSON.parse(body))
+      } catch (error) {
+        done(error as Error, undefined)
+      }
+    },
+  )
+
   await app.register(helmet)
   await app.register(cors, { origin: true })
   // Generous in dev: the demo drives many requests in quick succession and a

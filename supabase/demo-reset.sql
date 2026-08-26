@@ -1,5 +1,11 @@
 -- Resets transactional data and seeds a small, realistic history.
 --
+-- IMPORTANT: run this, then app/server/demo-nav-history.mjs, as the LAST steps
+-- before a demo. The test suite writes NAV runs against its own valuation dates
+-- (2026-08-27, 08-29, 08-31, 09-01) into the same database, and those rows show
+-- up in the valuation list alongside the demo history. Running the tests after
+-- this reset puts them back.
+--
 -- Reference data (users, roles, scopes, AMCs, trustees, funds, fund clients,
 -- custody accounts, securities) is preserved. Everything the golden path
 -- produces is cleared, so a rehearsal or a demo starts from a known state.

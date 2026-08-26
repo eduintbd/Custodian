@@ -3,6 +3,17 @@ export interface PricedHolding {
   ticker: string
   quantity: number
   closePrice: number | null
+  /** Issuer-based class, surfaced in the line item so the mix is visible. */
+  assetClass?: string
+}
+
+/** Human labels for the asset_class values in cst_assets. */
+const CLASS_LABELS: Record<string, string> = {
+  equity: 'Equity',
+  govt_security: 'Govt security',
+  corporate_bond: 'Corporate bond',
+  mutual_fund: 'Mutual fund',
+  other: 'Other',
 }
 
 export type LiabilityType = 'payable' | 'expense_provision' | 'management_fee'
@@ -78,11 +89,16 @@ export function calculateNav(input: NavInput): NavResult {
     )
   }
 
-  const lineItems: NavLineItem[] = input.holdings.map((h) => ({
-    lineType: 'holding_valuation' as const,
-    description: `${h.ticker} — ${h.quantity} @ ${h.closePrice}`,
-    amount: money(h.quantity * h.closePrice!),
-  }))
+  const lineItems: NavLineItem[] = input.holdings.map((h) => {
+    const label = h.assetClass ? CLASS_LABELS[h.assetClass] ?? h.assetClass : null
+    return {
+      lineType: 'holding_valuation' as const,
+      description: label
+        ? `${label} · ${h.ticker} — ${h.quantity.toLocaleString('en-US')} @ ${h.closePrice}`
+        : `${h.ticker} — ${h.quantity.toLocaleString('en-US')} @ ${h.closePrice}`,
+      amount: money(h.quantity * h.closePrice!),
+    }
+  })
 
   const totalAssets = money(lineItems.reduce((sum, l) => sum + l.amount, 0))
   const totalLiabilities = money(input.liabilities.reduce((sum, l) => sum + l.amount, 0))

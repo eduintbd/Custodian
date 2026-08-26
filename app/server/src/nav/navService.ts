@@ -40,16 +40,17 @@ export async function runValuation(db: Db, input: RunValuationInput): Promise<Na
     }
 
     const holdingRows = await sql<{
-      asset_id: number; ticker: string; quantity: string; close_price: string | null
+      asset_id: number; ticker: string; quantity: string
+      close_price: string | null; asset_class: string
     }>`
-      SELECT h.asset_id, a.ticker, h.total_quantity AS quantity, p.close_price
+      SELECT h.asset_id, a.ticker, a.asset_class, h.total_quantity AS quantity, p.close_price
       FROM fund_funds f
       JOIN cst_holdings h ON h.custody_account_id = f.custody_account_id
       JOIN cst_assets a   ON a.id = h.asset_id
       LEFT JOIN mkt_price_snapshots p
              ON p.asset_id = h.asset_id AND p.valuation_date = ${input.valuationDate}
       WHERE f.id = ${input.fundId} AND h.total_quantity > 0
-      ORDER BY a.ticker
+      ORDER BY a.asset_class, a.ticker
     `.execute(trx)
 
     const holdings: PricedHolding[] = holdingRows.rows.map((r) => ({
@@ -57,6 +58,7 @@ export async function runValuation(db: Db, input: RunValuationInput): Promise<Na
       ticker: r.ticker,
       quantity: Number(r.quantity),
       closePrice: r.close_price === null ? null : Number(r.close_price),
+      assetClass: r.asset_class,
     }))
 
     const unitsRow = await sql<{ units: string }>`

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { api, errorMessage } from "../lib/api";
 import { FundPicker } from "../components/FundPicker";
 import { Card, DataTable, PageHeader, Pill } from "../components/ui";
 import { useAuth } from "../auth/AuthContext";
 import { Banner } from "../components/Banner";
+import { bdt } from "../lib/format";
 
 interface Submission {
   id: number;
@@ -25,15 +26,42 @@ interface Line {
 }
 
 interface Holding {
+  fund_id: number;
   fund_code: string;
   amc_name: string;
   ticker: string;
   asset_name: string;
   isin: string | null;
+  asset_class: string;
+  issuer_name: string | null;
   total_quantity: string;
   average_cost: string | null;
   market_value: string | null;
 }
+
+interface SummaryRow {
+  fund_id: number;
+  fund_code: string;
+  fund_name: string;
+  amc_name: string;
+  trustee_name: string;
+  asset_class: string;
+  positions: string;
+  quantity: string;
+  cost: string;
+  market_value: string;
+  valued_at: string | null;
+}
+
+const CLASS_LABEL: Record<string, string> = {
+  equity: "Equity",
+  govt_security: "Government securities",
+  corporate_bond: "Corporate bonds & sukuk",
+  mutual_fund: "Mutual fund units",
+  other: "Other",
+};
+
+const CLASS_ORDER = ["govt_security", "corporate_bond", "equity", "mutual_fund", "other"];
 
 const SAMPLE_LINES = [
   { ticker: "GP", quantity: 120000, averageCost: 318.4 },
@@ -46,6 +74,8 @@ export default function AssetRegistry() {
   const [fundId, setFundId] = useState<number | null>(null);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [holdings, setHoldings] = useState<Holding[]>([]);
+  const [summary, setSummary] = useState<SummaryRow[]>([]);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const [openId, setOpenId] = useState<number | null>(null);
   const [lines, setLines] = useState<Line[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -55,13 +85,22 @@ export default function AssetRegistry() {
   const isCustodian = has("custodian_ops", "custodian_manager");
   const isAmc = has("asset_manager");
 
+  // One entry per fund present in the summary, preserving the server's
+  // asset-manager ordering.
+  const funds = summary.reduce<SummaryRow[]>((acc, row) => {
+    if (!acc.some((f) => f.fund_id === row.fund_id)) acc.push(row);
+    return acc;
+  }, []);
+
   async function reload() {
-    const [s, h] = await Promise.all([
+    const [s, h, sm] = await Promise.all([
       api.get<{ submissions: Submission[] }>("/assets/submissions"),
       api.get<{ holdings: Holding[] }>("/assets/holdings"),
+      api.get<{ summary: SummaryRow[] }>("/assets/holdings/summary"),
     ]);
     setSubmissions(s.submissions);
     setHoldings(h.holdings);
+    setSummary(sm.summary);
   }
 
   useEffect(() => {
@@ -210,32 +249,111 @@ export default function AssetRegistry() {
         </Card>
       )}
 
-      <Card title="Registry" hint="Positions derived from verified movements">
-        <DataTable
-          spec={{
-            id: "holdings",
-            label: "Holdings",
-            columns: [
-              { key: "amc_name", label: "Asset manager" },
-              { key: "fund_code", label: "Fund", kind: "mono" },
-              { key: "asset_name", label: "Security", kind: "primary" },
-              { key: "isin", label: "ISIN", kind: "mono" },
-              { key: "total_quantity", label: "Quantity", kind: "num" },
-              { key: "average_cost", label: "Avg cost", kind: "num" },
-              { key: "market_value", label: "Market value", kind: "num" },
-            ],
-            rows: holdings.map((h) => ({
-              amc_name: h.amc_name,
-              fund_code: h.fund_code,
-              asset_name: h.asset_name,
-              isin: h.isin ?? "—",
-              total_quantity: Number(h.total_quantity),
-              average_cost: h.average_cost === null ? "—" : Number(h.average_cost),
-              market_value: h.market_value === null ? "not yet valued" : Number(h.market_value),
-            })),
-          }}
-        />
-      </Card>
+      {funds.map((fund) => {
+        const classes = summary
+          .filter((s) => s.fund_id === fund.fund_id)
+          .sort((a, b) => CLASS_ORDER.indexOf(a.asset_class) - CLASS_ORDER.indexOf(b.asset_class));
+
+        const totalMarket = classes.reduce((s, c) => s + Number(c.market_value), 0);
+        const totalCost = classes.reduce((s, c) => s + Number(c.cost), 0);
+        const totalPositions = classes.reduce((s, c) => s + Number(c.positions), 0);
+        const gain = totalMarket - totalCost;
+        const isOpen = expanded === fund.fund_id;
+
+        return (
+          <Card
+            key={fund.fund_id}
+            title={`${fund.fund_name} · ${fund.fund_code}`}
+            action={
+              <button
+                className="btn btn-sm btn-ghost"
+                onClick={() => setExpanded(isOpen ? null : fund.fund_id)}
+              >
+                {isOpen ? "Hide securities" : `Show ${totalPositions} securities`}
+              </button>
+            }
+          >
+            <p className="hint">
+              {fund.amc_name} · Trustee {fund.trustee_name}
+              {classes[0]?.valued_at
+                ? ` · valued ${String(classes[0].valued_at).slice(0, 10)}`
+                : " · not yet valued"}
+            </p>
+
+            <dl className="kv">
+              <dt>Total holding at cost</dt>
+              <dd>{bdt(totalCost)}</dd>
+              <dt>Total holding at market</dt>
+              <dd>{bdt(totalMarket)}</dd>
+              <dt>Unrealised {gain >= 0 ? "gain" : "loss"}</dt>
+              <dd style={{ color: gain >= 0 ? "var(--good)" : "var(--bad)" }}>
+                {gain >= 0 ? "+" : ""}
+                {bdt(gain)}
+              </dd>
+            </dl>
+
+            <DataTable
+              spec={{
+                id: `breakdown-${fund.fund_id}`,
+                label: "Breakdown",
+                columns: [
+                  { key: "cls", label: "Asset class", kind: "primary" },
+                  { key: "positions", label: "Securities", kind: "num" },
+                  { key: "quantity", label: "Units held", kind: "num" },
+                  { key: "cost", label: "At cost", kind: "num" },
+                  { key: "market", label: "At market", kind: "num" },
+                  { key: "share", label: "Share of book", kind: "mono" },
+                ],
+                rows: classes.map((c) => ({
+                  cls: CLASS_LABEL[c.asset_class] ?? c.asset_class,
+                  positions: Number(c.positions),
+                  quantity: Number(c.quantity),
+                  cost: bdt(Number(c.cost)),
+                  market: bdt(Number(c.market_value)),
+                  share:
+                    totalMarket > 0
+                      ? `${((Number(c.market_value) / totalMarket) * 100).toFixed(1)}%`
+                      : "—",
+                })),
+              }}
+            />
+
+            {isOpen && (
+              <DataTable
+                spec={{
+                  id: `securities-${fund.fund_id}`,
+                  label: "Securities",
+                  columns: [
+                    { key: "cls", label: "Class" },
+                    { key: "asset_name", label: "Security", kind: "primary" },
+                    { key: "isin", label: "ISIN", kind: "mono" },
+                    { key: "issuer", label: "Issuer" },
+                    { key: "total_quantity", label: "Quantity", kind: "num" },
+                    { key: "average_cost", label: "Avg cost", kind: "num" },
+                    { key: "market_value", label: "Market value", kind: "num" },
+                  ],
+                  rows: holdings
+                    .filter((h) => h.fund_id === fund.fund_id)
+                    .map((h) => ({
+                      cls: (
+                        <Pill tone={h.asset_class === "govt_security" ? "info" : h.asset_class === "corporate_bond" ? "warn" : "neutral"}>
+                          {CLASS_LABEL[h.asset_class]?.split(" ")[0] ?? h.asset_class}
+                        </Pill>
+                      ),
+                      asset_name: h.asset_name,
+                      isin: h.isin ?? "—",
+                      issuer: h.issuer_name ?? "—",
+                      total_quantity: Number(h.total_quantity),
+                      average_cost: h.average_cost === null ? "—" : Number(h.average_cost),
+                      market_value:
+                        h.market_value === null ? "not yet valued" : Number(h.market_value),
+                    })),
+                }}
+              />
+            )}
+          </Card>
+        );
+      })}
     </>
   );
 }

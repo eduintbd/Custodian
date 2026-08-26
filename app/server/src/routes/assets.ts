@@ -102,8 +102,8 @@ export const assetRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =
     if (allowed.length === 0) return { holdings: [] }
 
     const rows = await sql<Record<string, unknown>>`
-      SELECT f.fund_code, f.fund_name, a.name AS amc_name,
-             ast.ticker, ast.asset_name, ast.isin,
+      SELECT f.id AS fund_id, f.fund_code, f.fund_name, a.name AS amc_name,
+             ast.ticker, ast.asset_name, ast.isin, ast.asset_class, ast.issuer_name,
              h.total_quantity, h.free_quantity, h.pledged_quantity,
              h.average_cost, h.market_value, h.valuation_date
       FROM cst_holdings h
@@ -111,10 +111,43 @@ export const assetRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =
       JOIN fund_funds f   ON f.custody_account_id = h.custody_account_id
       JOIN fund_amcs a    ON a.id = f.amc_id
       WHERE f.id = ANY(${allowed}) AND h.total_quantity > 0
-      ORDER BY a.name, f.fund_code, ast.ticker
+      ORDER BY a.name, f.fund_code, ast.asset_class, ast.ticker
     `.execute(db)
 
     return { holdings: rows.rows }
+  })
+
+  /**
+   * Holdings summarised fund by fund, with an asset-class breakdown.
+   *
+   * One row per fund per asset class. Fund totals are summed client-side so
+   * the same payload serves both the headline figure and the breakdown.
+   */
+  app.get('/api/assets/holdings/summary', async (request) => {
+    const user = app.requireAuth(request)
+    const allowed = await visibleFundIds(db, user)
+    if (allowed.length === 0) return { summary: [] }
+
+    const rows = await sql<Record<string, unknown>>`
+      SELECT f.id AS fund_id, f.fund_code, f.fund_name,
+             a.name AS amc_name, t.name AS trustee_name,
+             ast.asset_class,
+             COUNT(*)                                        AS positions,
+             SUM(h.total_quantity)                           AS quantity,
+             SUM(h.total_quantity * COALESCE(h.average_cost, 0)) AS cost,
+             SUM(COALESCE(h.market_value, 0))                AS market_value,
+             MAX(h.valuation_date)                           AS valued_at
+      FROM cst_holdings h
+      JOIN cst_assets ast ON ast.id = h.asset_id
+      JOIN fund_funds f   ON f.custody_account_id = h.custody_account_id
+      JOIN fund_amcs a    ON a.id = f.amc_id
+      JOIN fund_trustees t ON t.id = f.trustee_id
+      WHERE f.id = ANY(${allowed}) AND h.total_quantity > 0
+      GROUP BY f.id, f.fund_code, f.fund_name, a.name, t.name, ast.asset_class
+      ORDER BY a.name, f.fund_code, ast.asset_class
+    `.execute(db)
+
+    return { summary: rows.rows }
   })
 
   /** Instrument master, for building a submission. */

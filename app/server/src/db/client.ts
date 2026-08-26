@@ -12,6 +12,17 @@ import pg from 'pg'
  * quantities) is deliberately left as a string — that one would lose precision.
  */
 pg.types.setTypeParser(20, (value) => Number(value))
+
+/**
+ * Parse date (oid 1082) as a plain string.
+ *
+ * By default node-postgres builds a JS Date at local midnight. Serialising that
+ * to JSON converts to UTC, so in Dhaka (+6) a nav_date of 2026-08-26 reached
+ * the client as "2026-08-25T18:00:00.000Z" and displayed as the previous day.
+ * A calendar date has no timezone; keeping it as the string Postgres sent is
+ * both simpler and correct.
+ */
+pg.types.setTypeParser(1082, (value) => value)
 // kysely-codegen emits the root interface as DB; the rest of the codebase
 // refers to it as Database.
 import type { DB as Database } from './types.js'
