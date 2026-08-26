@@ -24,6 +24,24 @@ interface Report {
   submission_reference: string | null;
 }
 
+interface CalendarEntry {
+  id: number;
+  filing_period_label: string;
+  due_date: string;
+  status: string;
+  template_name: string;
+  regulator: string;
+  output_format: string;
+  days_remaining: number;
+}
+
+const REGULATOR_LABEL: Record<string, string> = {
+  bsec: "BSEC",
+  bangladesh_bank: "Bangladesh Bank",
+  trustee: "Trustee",
+  internal: "Internal",
+};
+
 interface Payload {
   fundName: string;
   fundCode: string;
@@ -48,6 +66,7 @@ export default function Compliance() {
   const [navs, setNavs] = useState<NavOption[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [reports, setReports] = useState<Report[]>([]);
+  const [calendar, setCalendar] = useState<CalendarEntry[]>([]);
   const [preview, setPreview] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -57,14 +76,16 @@ export default function Compliance() {
   const canSubmit = has("compliance_officer");
 
   async function reload() {
-    const [n, r] = await Promise.all([
+    const [n, r, c] = await Promise.all([
       api.get<{ runs: NavOption[] }>("/nav"),
       api.get<{ reports: Report[] }>("/reports"),
+      api.get<{ calendar: CalendarEntry[] }>("/reports/calendar"),
     ]);
     const published = n.runs.filter((x) => x.status === "published");
     setNavs(published);
     setSelected((prev) => prev ?? published[0]?.id ?? null);
     setReports(r.reports);
+    setCalendar(c.calendar);
   }
 
   useEffect(() => {
@@ -115,14 +136,58 @@ export default function Compliance() {
   return (
     <>
       <PageHeader
-        eyebrow="Compliance"
-        title="Trustee and regulatory reporting"
+        eyebrow="Regulatory & Trustee Reporting"
+        title="Filing calendar, generation and submission"
         subtitle="Reports are generated only from a published NAV and are locked to it, so a filing can never drift from the number it certifies."
         rules={["SEC Custodial Rules 2003 · Rule 15", "BSEC Mutual Fund Rules 2025"]}
       />
 
       {error && <Banner tone="bad" onDismiss={() => setError(null)}>{error}</Banner>}
       {notice && <Banner tone="good" onDismiss={() => setNotice(null)}>{notice}</Banner>}
+
+      <Card title="Statutory filing calendar" hint="Deadlines and the filings that satisfy them, on one page">
+        <DataTable
+          spec={{
+            id: "calendar",
+            label: "Calendar",
+            columns: [
+              { key: "template_name", label: "Return", kind: "primary" },
+              { key: "reg", label: "Filed to" },
+              { key: "filing_period_label", label: "Period" },
+              { key: "due_date", label: "Due", kind: "mono" },
+              { key: "remaining", label: "Days left", kind: "mono" },
+              { key: "state", label: "Status" },
+            ],
+            rows: calendar.map((c) => ({
+              template_name: c.template_name,
+              reg: REGULATOR_LABEL[c.regulator] ?? c.regulator,
+              filing_period_label: c.filing_period_label,
+              due_date: String(c.due_date).slice(0, 10),
+              remaining:
+                c.status === "submitted"
+                  ? "—"
+                  : Number(c.days_remaining) < 0
+                    ? `${Math.abs(Number(c.days_remaining))} overdue`
+                    : String(c.days_remaining),
+              state: (
+                <Pill
+                  tone={
+                    c.status === "submitted"
+                      ? "good"
+                      : c.status === "overdue"
+                        ? "bad"
+                        : c.status === "in_progress"
+                          ? "info"
+                          : "neutral"
+                  }
+                >
+                  {c.status.replace("_", " ")}
+                </Pill>
+              ),
+            })),
+          }}
+        />
+      </Card>
 
       <Card title="Generate a filing">
         {navs.length === 0 ? (

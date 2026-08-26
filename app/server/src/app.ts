@@ -8,6 +8,7 @@ import { createDb, type Db } from './db/client.js'
 import { createPriceSource } from './prices/index.js'
 import { assetRoutes } from './routes/assets.js'
 import { authRoutes } from './routes/auth.js'
+import { fundCustodyRoutes } from './routes/fundCustody.js'
 import { healthRoutes } from './routes/health.js'
 import { navRoutes } from './routes/nav.js'
 import { priceRoutes } from './routes/prices.js'
@@ -59,6 +60,7 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     await app.register(unitRoutes, { db })
     await app.register(navRoutes, { db })
     await app.register(reportRoutes, { db })
+    await app.register(fundCustodyRoutes, { db })
   } else {
     app.log.warn('DATABASE_URL is not set - only /health is available')
   }

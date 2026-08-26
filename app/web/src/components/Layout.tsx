@@ -21,7 +21,10 @@ const LIVE_PAGES = [
   { key: "asset-registry", path: "/asset-registry", title: "Asset Registry", icon: "vault" },
   { key: "unit-registry", path: "/unit-registry", title: "Unit Registry", icon: "doc" },
   { key: "nav", path: "/nav", title: "Fund Accounting · NAV", icon: "ledger" },
-  { key: "compliance", path: "/compliance", title: "Compliance Reporting", icon: "shield" },
+  { key: "fund-custody", path: "/fund-custody", title: "Fund Custody & Cash Control", icon: "check" },
+  // Merged: the former standalone Regulatory Reporting module covered the same
+  // BSEC filings and report runs as this page, with static data.
+  { key: "compliance", path: "/compliance", title: "Regulatory & Trustee Reporting", icon: "shield" },
 ];
 
 export function Layout() {

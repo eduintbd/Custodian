@@ -125,6 +125,27 @@ export const reportRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) 
     return { ok: true, submissionReference: `SUB-${runId}-${parsed.data.submittedTo.toUpperCase()}` }
   })
 
+  /**
+   * Statutory filing calendar.
+   *
+   * Merged in from the former standalone Regulatory Reporting screen: the
+   * deadlines and the filings that satisfy them belong on one page, not two.
+   */
+  app.get('/api/reports/calendar', async (request) => {
+    app.requireAuth(request)
+
+    const rows = await sql<Record<string, unknown>>`
+      SELECT c.id, c.filing_period_label, c.period_from, c.period_to, c.due_date, c.status,
+             t.template_name, t.regulator, t.output_format,
+             (c.due_date - CURRENT_DATE) AS days_remaining
+      FROM reg_filing_calendar c
+      JOIN reg_report_templates t ON t.id = c.template_id
+      ORDER BY c.due_date
+    `.execute(db)
+
+    return { calendar: rows.rows }
+  })
+
   app.get('/api/reports', async (request) => {
     const user = app.requireAuth(request)
     const allowed = await visibleFundIds(db, user)

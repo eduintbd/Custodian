@@ -8,6 +8,7 @@ import { MODULES } from "./data/modules";
 import AssetRegistry from "./pages/AssetRegistry";
 import UnitRegistry from "./pages/UnitRegistry";
 import NavRun from "./pages/NavRun";
+import FundCustody from "./pages/FundCustody";
 import Compliance from "./pages/Compliance";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
@@ -35,7 +36,13 @@ export default function App() {
         <Route path="/asset-registry" element={<AssetRegistry />} />
         <Route path="/unit-registry" element={<UnitRegistry />} />
         <Route path="/nav" element={<NavRun />} />
+        <Route path="/fund-custody" element={<FundCustody />} />
         <Route path="/compliance" element={<Compliance />} />
+
+        {/* The static Fund Custody and Regulatory Reporting modules were
+            merged into the live pages above; keep the old paths working. */}
+        <Route path="/fund" element={<Navigate to="/fund-custody" replace />} />
+        <Route path="/regulatory" element={<Navigate to="/compliance" replace />} />
 
         {MODULES.map((m) => (
           <Route key={m.key} path={m.path} element={<ModulePage moduleKey={m.key} />} />
