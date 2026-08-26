@@ -1,5 +1,17 @@
 import { Kysely, PostgresDialect, sql } from 'kysely'
 import pg from 'pg'
+
+/**
+ * Parse int8 (BIGINT) as a JavaScript number.
+ *
+ * node-postgres returns int8 as a string by default, because int8 can exceed
+ * Number.MAX_SAFE_INTEGER. Every id in this schema is a BIGSERIAL, so without
+ * this every id arrives as a string and request validation rejects it.
+ *
+ * Safe here: these are surrogate keys, nowhere near 2^53. NUMERIC (money and
+ * quantities) is deliberately left as a string — that one would lose precision.
+ */
+pg.types.setTypeParser(20, (value) => Number(value))
 // kysely-codegen emits the root interface as DB; the rest of the codebase
 // refers to it as Database.
 import type { DB as Database } from './types.js'

@@ -6,8 +6,12 @@ import type { Config } from './config.js'
 import { authPlugin } from './auth/plugin.js'
 import { createDb, type Db } from './db/client.js'
 import { createPriceSource } from './prices/index.js'
+import { assetRoutes } from './routes/assets.js'
 import { authRoutes } from './routes/auth.js'
 import { healthRoutes } from './routes/health.js'
+import { navRoutes } from './routes/nav.js'
+import { priceRoutes } from './routes/prices.js'
+import { unitRoutes } from './routes/units.js'
 
 /**
  * Builds the Fastify instance without listening, so tests can drive it through
@@ -31,7 +35,12 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
   if (db) {
     const priceSource = createPriceSource(config)
     app.log.info(`price source: ${priceSource.sourceName}`)
+
     await app.register(authRoutes, { db, jwtSecret: config.JWT_SECRET })
+    await app.register(assetRoutes, { db })
+    await app.register(priceRoutes, { db, priceSource })
+    await app.register(unitRoutes, { db })
+    await app.register(navRoutes, { db })
   } else {
     app.log.warn('DATABASE_URL is not set - only /health is available')
   }
