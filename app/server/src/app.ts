@@ -1,4 +1,4 @@
-import cors from '@fastify/cors'
+﻿import cors from '@fastify/cors'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import Fastify, { type FastifyInstance } from 'fastify'
@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth.js'
 import { healthRoutes } from './routes/health.js'
 import { navRoutes } from './routes/nav.js'
 import { priceRoutes } from './routes/prices.js'
+import { reportRoutes } from './routes/reports.js'
 import { unitRoutes } from './routes/units.js'
 
 /**
@@ -41,6 +42,7 @@ export async function buildApp(config: Config): Promise<FastifyInstance> {
     await app.register(priceRoutes, { db, priceSource })
     await app.register(unitRoutes, { db })
     await app.register(navRoutes, { db })
+    await app.register(reportRoutes, { db })
   } else {
     app.log.warn('DATABASE_URL is not set - only /health is available')
   }
