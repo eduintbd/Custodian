@@ -12,13 +12,21 @@ export type Db = Kysely<Database>
  * access, not this connection.
  */
 export function createDb(connectionString: string): Db {
+  const isSupabase = connectionString.includes('supabase.')
+  // Supavisor (the connection pooler) presents a self-signed certificate in
+  // its chain, so strict verification fails there while it succeeds against a
+  // direct project host. Direct connections keep full verification.
+  //
+  // TODO before production: pin Supabase's CA via `ssl: { ca }` instead of
+  // relaxing verification. Acceptable for the demo; not acceptable long term.
+  const isPooler = connectionString.includes('pooler.supabase.com')
+
   const pool = new pg.Pool({
     connectionString,
     max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 10_000,
-    // Supabase terminates TLS with a publicly trusted certificate.
-    ssl: connectionString.includes('supabase.') ? { rejectUnauthorized: true } : undefined,
+    ssl: isSupabase ? { rejectUnauthorized: !isPooler } : undefined,
   })
 
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) })
