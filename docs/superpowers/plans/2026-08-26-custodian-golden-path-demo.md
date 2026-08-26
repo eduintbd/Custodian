@@ -207,10 +207,25 @@ export default defineConfig({
 - [ ] **Step 2: Verify the proxy reaches the server**
 
 Start both: `cd C:\Repos\Custodian\app; npm run dev`
-Run: `Invoke-WebRequest -Uri http://localhost:5175/api/health -UseBasicParsing | Select-Object -ExpandProperty Content`
+Run: `Invoke-WebRequest -Uri http://localhost:5175/api/health -UseBasicParsing`
+
+`healthRoutes` registers `/health`, not `/api/health`, so this returns a **Fastify** 404:
+
+```json
+{"message":"Route GET:/api/health not found","error":"Not Found","statusCode":404}
+```
+
+That JSON *is* the proof the proxy works — it came from Fastify on 3001. A wrong
+port gives `ECONNREFUSED` or a Vite error page instead, which looks completely
+different. Do not "fix" this 404.
+
+Then confirm the server itself is healthy:
+Run: `Invoke-WebRequest -Uri http://localhost:3001/health -UseBasicParsing | Select-Object -ExpandProperty Content`
 Expected: `{"ok":true,"service":"custodian-erp-api","db":"up","uptime":...}`
 
-Note `db` must now read `up`, not `unconfigured` — that confirms `DATABASE_URL` is set.
+`db` must read `up`, not `unconfigured` — that confirms `DATABASE_URL` is set.
+`/health` stays unprefixed deliberately: it is an infrastructure liveness probe,
+not part of the application API.
 
 - [ ] **Step 3: Commit**
 
