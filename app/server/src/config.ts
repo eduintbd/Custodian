@@ -16,6 +16,17 @@ const configSchema = z.object({
   SUPABASE_URL: z.url().optional(),
   SUPABASE_SERVICE_ROLE_KEY: z.string().min(1).optional(),
   SUPABASE_JWT_SECRET: z.string().min(1).optional(),
+
+  /** Signs session tokens. The default is development-only. */
+  JWT_SECRET: z.string().min(16).default('dev-only-secret-change-in-production'),
+
+  /**
+   * Which price adapter to use. Defaults to the seeded fixtures so the
+   * application boots before dse-portal credentials exist.
+   */
+  PRICE_SOURCE: z.enum(['seed', 'dse_portal']).default('seed'),
+  DSE_PORTAL_URL: z.url().optional(),
+  DSE_PORTAL_KEY: z.string().min(1).optional(),
 })
 
 export type Config = z.infer<typeof configSchema>
