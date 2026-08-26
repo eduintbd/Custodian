@@ -50,6 +50,25 @@ interface LoginResponse {
   };
 }
 
+/**
+ * True only for a session written by this build.
+ *
+ * Guards against a stored session from an earlier shape: restoring one made
+ * `user.roles` undefined, and the first `has()` call threw during render,
+ * unmounting the app to a blank page.
+ */
+function isCurrentShape(value: unknown): value is AuthUser {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Partial<AuthUser>;
+  return (
+    typeof v.username === "string" &&
+    Array.isArray(v.roles) &&
+    typeof v.scope === "object" &&
+    v.scope !== null &&
+    typeof v.scope.type === "string"
+  );
+}
+
 function decorate(raw: LoginResponse["user"]): AuthUser {
   return {
     ...raw,
@@ -66,9 +85,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       try {
-        setUser(JSON.parse(raw));
+        const parsed = JSON.parse(raw);
+        // A session stored by an earlier build has a different shape (no roles
+        // array, no scope). Restoring it crashed every page that calls has().
+        // Anything that does not match the current shape is discarded.
+        if (isCurrentShape(parsed)) {
+          setUser(parsed);
+        } else {
+          localStorage.removeItem(STORAGE_KEY);
+          localStorage.removeItem(TOKEN_KEY);
+        }
       } catch {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(TOKEN_KEY);
       }
     }
     setLoading(false);
@@ -114,7 +143,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       loading,
-      has: (...roles: string[]) => roles.some((r) => user?.roles.includes(r) ?? false),
+      // Defensive: never let a malformed session throw during render.
+      has: (...roles: string[]) => roles.some((r) => user?.roles?.includes(r) ?? false),
     }),
     [user, loading],
   );
