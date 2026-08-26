@@ -20,7 +20,11 @@ export interface Column {
   tone?: Record<string, PillTone>;
 }
 
-export type Row = Record<string, string | number>;
+/**
+ * A cell may be a React node so live pages can put a pill or an action button
+ * in a column. Static demo data keeps using plain strings and numbers.
+ */
+export type Row = Record<string, string | number | ReactNode>;
 
 export interface TableSpec {
   id: string;

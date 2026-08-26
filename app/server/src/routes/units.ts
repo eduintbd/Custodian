@@ -66,14 +66,13 @@ export const unitRoutes: FastifyPluginAsync<{ db: Db }> = async (app, { db }) =>
       SELECT h.id, h.holder_name, h.holder_type, h.registry_type, h.tax_id,
              h.units_held, h.status,
              f.fund_name, f.fund_code, a.name AS amc_name,
-             k.kyc_status, acc.cdbl_bo_id,
+             k.kyc_status, h.cdbl_bo_id,
              (SELECT COUNT(*) FROM fund_unit_certificates c WHERE c.unit_holder_id = h.id)
                AS certificate_count
       FROM fund_unit_holders h
       JOIN fund_funds f ON f.id = h.fund_id
       JOIN fund_amcs a  ON a.id = f.amc_id
-      LEFT JOIN aml_kyc_profiles k       ON k.unit_holder_id = h.id
-      LEFT JOIN cst_custody_accounts acc ON acc.id = h.bo_account_id
+      LEFT JOIN aml_kyc_profiles k ON k.unit_holder_id = h.id
       WHERE h.fund_id = ANY(${allowed})
       ORDER BY h.registry_type, h.holder_name
     `.execute(db)

@@ -765,6 +765,7 @@ export interface FundUnitCertificates {
 
 export interface FundUnitHolders {
   bo_account_id: Int8 | null;
+  cdbl_bo_id: string | null;
   /**
    * Deprecated by V024. Unit holders are investors, not custody clients.
    */

@@ -2,10 +2,23 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 
+/**
+ * The seeded demo cast. Kept in sync with supabase/seed.sql — these are real
+ * rows in core_users, not a client-side fallback directory.
+ */
+const DEMO_ACCOUNTS = [
+  { username: "ucb.amc", role: "Asset manager · UCB" },
+  { username: "edge.amc", role: "Asset manager · Edge" },
+  { username: "cust.ops", role: "Custody ops · maker" },
+  { username: "cust.mgr", role: "Custody manager · checker" },
+  { username: "compliance", role: "Compliance officer" },
+  { username: "trustee.sl", role: "Trustee · Sandhani Life" },
+];
+
 export function Login() {
   const { login, user } = useAuth();
   const navigate = useNavigate();
-  const [username, setUsername] = useState("admin");
+  const [username, setUsername] = useState("cust.ops");
   const [password, setPassword] = useState("custodian");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +46,8 @@ export function Login() {
           const d = Math.hypot(gx - r.width, gy) / Math.hypot(r.width, r.height);
           x.beginPath();
           x.arc(gx, gy, 1.5, 0, 7);
-          x.fillStyle = d < 0.4 ? "#41B3A5" : "#33475b";
+          // BRAC Bank blue, matching --accent in the light theme.
+          x.fillStyle = d < 0.4 ? "#5D96C7" : "#33475b";
           x.globalAlpha = d < 0.4 ? 0.55 * (1 - d) : 0.22;
           x.fill();
         }
@@ -103,7 +117,24 @@ export function Login() {
           </button>
 
           <div className="hint">
-            <b>Demo access</b> — username <b>admin</b> / password <b>custodian</b> (or <b>compliance</b> / <b>custodian</b>).
+            <b>Demo accounts</b> — password <b>custodian</b> for all. Click one to fill it in.
+            <div className="personas">
+              {DEMO_ACCOUNTS.map((a) => (
+                <button
+                  key={a.username}
+                  type="button"
+                  className={`persona${username === a.username ? " on" : ""}`}
+                  onClick={() => {
+                    setUsername(a.username);
+                    setPassword("custodian");
+                    setError("");
+                  }}
+                >
+                  <b>{a.username}</b>
+                  <span>{a.role}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </form>
       </div>

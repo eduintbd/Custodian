@@ -39,18 +39,29 @@ export interface SubscribeResult {
  */
 export async function createHolder(db: Db, input: CreateHolderInput): Promise<{ id: number }> {
   return db.transaction().execute(async (trx) => {
-    let boAccountId: number | null = null
-
     const holder = await sql<{ id: number }>`
       INSERT INTO fund_unit_holders
-        (fund_id, holder_name, holder_type, tax_id, registry_type, bo_account_id, status)
+        (fund_id, holder_name, holder_type, tax_id, registry_type, status, cdbl_bo_id)
       VALUES
         (${input.fundId}, ${input.holderName}, ${input.holderType}, ${input.taxId},
-         ${input.registryType}, ${boAccountId}, 'active')
+         ${input.registryType}, 'active',
+         -- A CDBL BO id is required for a demat holder and forbidden for a
+         -- certificate holder; V025 enforces that with a CHECK constraint.
+         ${input.registryType === 'demat_bo' ? 'PENDING' : null})
       RETURNING id
     `.execute(trx)
 
     const holderId = Number(firstRow(holder, 'the inserted unit holder').id)
+
+    // CDBL BO ids are 16 digits. Derived from the holder id so it is stable and
+    // unique; a live integration would receive this from CDBL instead.
+    if (input.registryType === 'demat_bo') {
+      await sql`
+        UPDATE fund_unit_holders
+        SET cdbl_bo_id = '1204' || LPAD(${holderId}::text, 12, '0')
+        WHERE id = ${holderId}
+      `.execute(trx)
+    }
 
     await sql`
       INSERT INTO aml_kyc_profiles

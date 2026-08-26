@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import type { Column, PillTone, Row, StatSpec, TableSpec } from "../types";
 
 export function Pill({ tone, children }: { tone: PillTone; children: ReactNode }) {
@@ -45,6 +45,12 @@ function cellClass(col: Column): string {
 
 function renderCell(col: Column, row: Row) {
   const raw = row[col.key];
+
+  // Live pages pass elements (pills, action buttons) as cell values; static
+  // demo data passes strings and numbers. Elements render as-is.
+  if (isValidElement(raw)) return raw;
+  if (raw === null || raw === undefined) return "—";
+
   if (col.kind === "pill") {
     const tone = (col.tone?.[String(raw)] ?? "neutral") as PillTone;
     return <Pill tone={tone}>{String(raw)}</Pill>;

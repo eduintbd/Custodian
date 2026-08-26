@@ -5,7 +5,24 @@ import { useAuth } from "../auth/AuthContext";
 import { Icon } from "./icons";
 import { initials } from "../lib/format";
 
-const GROUP_ORDER = ["Overview", "Custody operations", "Control & compliance", "Enterprise"];
+const GROUP_ORDER = [
+  "Overview",
+  "Live operations",
+  "Custody operations",
+  "Control & compliance",
+  "Enterprise",
+];
+
+/**
+ * Pages backed by the real API, as opposed to the static module screens.
+ * Kept separate from MODULES so they do not also generate ModulePage routes.
+ */
+const LIVE_PAGES = [
+  { key: "asset-registry", path: "/asset-registry", title: "Asset Registry", icon: "vault" },
+  { key: "unit-registry", path: "/unit-registry", title: "Unit Registry", icon: "doc" },
+  { key: "nav", path: "/nav", title: "Fund Accounting · NAV", icon: "ledger" },
+  { key: "compliance", path: "/compliance", title: "Compliance Reporting", icon: "shield" },
+];
 
 export function Layout() {
   const { user, logout } = useAuth();
@@ -25,13 +42,17 @@ export function Layout() {
     items:
       g === "Overview"
         ? [{ key: "dashboard", path: "/", title: "Dashboard", icon: "grid" }]
+        : g === "Live operations"
+        ? LIVE_PAGES
         : MODULES.filter((m) => m.group === g).map((m) => ({ key: m.key, path: m.path, title: m.title, icon: m.icon })),
   })).filter((x) => x.items.length);
 
   const current =
     location.pathname === "/"
       ? "Dashboard"
-      : MODULES.find((m) => location.pathname.startsWith(m.path))?.title ?? "";
+      : LIVE_PAGES.find((p) => location.pathname.startsWith(p.path))?.title ??
+        MODULES.find((m) => location.pathname.startsWith(m.path))?.title ??
+        "";
 
   return (
     <div className="app">

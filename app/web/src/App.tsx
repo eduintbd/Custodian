@@ -5,6 +5,10 @@ import { Login } from "./pages/Login";
 import { Dashboard } from "./pages/Dashboard";
 import { ModulePage } from "./pages/ModulePage";
 import { MODULES } from "./data/modules";
+import AssetRegistry from "./pages/AssetRegistry";
+import UnitRegistry from "./pages/UnitRegistry";
+import NavRun from "./pages/NavRun";
+import Compliance from "./pages/Compliance";
 
 function RequireAuth({ children }: { children: JSX.Element }) {
   const { user, loading } = useAuth();
@@ -25,6 +29,14 @@ export default function App() {
         }
       >
         <Route path="/" element={<Dashboard />} />
+
+        {/* Live pages backed by the API. Declared before the generated module
+            routes so they win if a path ever collides. */}
+        <Route path="/asset-registry" element={<AssetRegistry />} />
+        <Route path="/unit-registry" element={<UnitRegistry />} />
+        <Route path="/nav" element={<NavRun />} />
+        <Route path="/compliance" element={<Compliance />} />
+
         {MODULES.map((m) => (
           <Route key={m.key} path={m.path} element={<ModulePage moduleKey={m.key} />} />
         ))}
