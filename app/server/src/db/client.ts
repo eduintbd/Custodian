@@ -1,6 +1,8 @@
 import { Kysely, PostgresDialect, sql } from 'kysely'
 import pg from 'pg'
-import type { Database } from './types.js'
+// kysely-codegen emits the root interface as DB; the rest of the codebase
+// refers to it as Database.
+import type { DB as Database } from './types.js'
 
 export type Db = Kysely<Database>
 

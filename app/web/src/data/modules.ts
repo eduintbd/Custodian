@@ -19,9 +19,9 @@ export const MODULES: ModuleConfig[] = [
       "Per-client segregated and beneficial-owner accounts mapped to CDBL, with an immutable position ledger.",
     rules: ["Rule 12 · Segregation", "Rule 14 · Records"],
     stats: [
-      { key: "Custody accounts", value: "1,284", hint: "across 312 clients", tone: "accent" },
+      { key: "Custody accounts", value: "1,284", hint: "across 312 mutual funds", tone: "accent" },
       { key: "Assets under custody", value: "৳48,920 Cr", hint: "market value", trend: { dir: "up", label: "+2.4% MoM" } },
-      { key: "Segregated BO accounts", value: "312", hint: "1 per client", tone: "gold", rule: "Rule 12" },
+      { key: "Segregated BO accounts", value: "312", hint: "1 per fund", tone: "gold", rule: "Rule 12" },
       { key: "Movements today", value: "486", hint: "receipts + deliveries" },
     ],
     tables: [
@@ -38,11 +38,11 @@ export const MODULES: ModuleConfig[] = [
           { key: "status", label: "Status", kind: "pill", tone: { Active: "good", Frozen: "warn" } },
         ],
         rows: [
-          { client: "Sandhani Life Insurance", asset: "GRAMEENPHONE", isin: "BD0272GP0006", total: 1250000, free: 1100000, pledged: 150000, status: "Active" },
-          { client: "BRAC Bank Employees PF", asset: "SQUARE PHARMA", isin: "BD0181SQ0005", total: 890000, free: 890000, pledged: 0, status: "Active" },
-          { client: "LR Global BD Fund", asset: "BEXIMCO", isin: "BD0130BE0000", total: 2100000, free: 1950000, pledged: 150000, status: "Active" },
-          { client: "Aberdeen Asia (FPI)", asset: "BRAC BANK", isin: "BD0284BB0002", total: 640000, free: 640000, pledged: 0, status: "Active" },
-          { client: "ICB AMCL Unit Fund", asset: "RENATA", isin: "BD0198RN0004", total: 75000, free: 55000, pledged: 20000, status: "Frozen" },
+          { client: "UCB Balanced Growth Fund", asset: "GRAMEENPHONE", isin: "BD0272GP0006", total: 1250000, free: 1100000, pledged: 150000, status: "Active" },
+          { client: "Ekush First Unit Fund", asset: "SQUARE PHARMA", isin: "BD0181SQ0005", total: 890000, free: 890000, pledged: 0, status: "Active" },
+          { client: "Edge Bangladesh Equity Fund", asset: "BEXIMCO", isin: "BD0130BE0000", total: 2100000, free: 1950000, pledged: 150000, status: "Active" },
+          { client: "Prime Finance First Mutual Fund", asset: "BRAC BANK", isin: "BD0284BB0002", total: 640000, free: 640000, pledged: 0, status: "Active" },
+          { client: "UCB Balanced Growth Fund", asset: "RENATA", isin: "BD0198RN0004", total: 75000, free: 55000, pledged: 20000, status: "Frozen" },
         ],
       },
       {
