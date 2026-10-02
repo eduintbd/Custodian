@@ -1,0 +1,27 @@
+{
+  "name": "custodian-erp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "U Fintech Custodial Service Automation ERP — application layer (API + web) over the PostgreSQL schema",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm:dev:server\" \"npm:dev:web\"",
+    "dev:server": "npm --workspace server run dev",
+    "dev:web": "npm --workspace web run dev",
+    "migrate": "npm --workspace server run migrate",
+    "seed": "npm --workspace server run seed",
+    "db:setup": "npm --workspace server run migrate && npm --workspace server run seed",
+    "typecheck": "npm --workspace server run typecheck && npm --workspace web run typecheck",
+    "build": "npm --workspace web run build",
+    "start": "npm --workspace server run start"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
